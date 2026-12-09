@@ -1,6 +1,15 @@
 // Viewdwg main app: Canvas 2D renderer (cached base layer), touch/mouse pan & zoom,
 // magnetic snap, distance dim, area measurement, Quicknote markup, PNG export/share, PWA.
 import { aciToHex } from './encoding.js';
+import {
+  makeFileId,
+  saveDrawing,
+  updateDrawingMeta,
+  listDrawingsMeta,
+  getDrawing,
+  togglePinDrawing,
+  deleteDrawing,
+} from './storage.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
@@ -8,7 +17,15 @@ const ctx = canvas.getContext('2d');
 
 const BG_MAP = { black: '#05070c', gray: '#1e2430', white: '#ffffff' };
 const STORAGE_KEY = 'viewdwg.settings.v1';
-const DEFAULT_SETTINGS = { theme: 'black', enc: 'auto', unit: 'mm', snap: true, showText: true };
+const DEFAULT_SETTINGS = {
+  theme: 'black',
+  enc: 'auto',
+  unit: 'mm',
+  snap: true,
+  showText: true,
+  libView: 'timeline', // 'timeline' | 'grid' | 'list'
+  libSort: 'openedAt', // 'openedAt' | 'lastModified' | 'name' | 'size'
+};
 
 const settings = { ...DEFAULT_SETTINGS, ...safeParse(localStorage.getItem(STORAGE_KEY)) };
 function safeParse(str) {
@@ -36,6 +53,8 @@ const state = {
   activeNote: null,
   workerReady: false,
   deferredInstall: null,
+  currentFileId: null,
+  libraryItems: [],
 };
 
 const baseCtx = state.baseCanvas.getContext('2d');
@@ -418,19 +437,245 @@ worker.onmessage = (ev) => {
     const warn = scene.info.truncated ? ' (rút gọn RAM)' : '';
     $('fileStats').textContent = `${scene.info.version} · ${scene.info.segmentCount.toLocaleString()} nét · ${scene.info.layerCount} layer · ${scene.info.totalMs || scene.info.parseMs}ms${warn}`;
     renderLayerList();
-    if (!msg.rebuild) fitToScreen();
-    else { state.baseDirty = true; scheduleRender(); }
+    if (!msg.rebuild) {
+      fitToScreen();
+      if (state.currentFileId) {
+        requestAnimationFrame(() => captureAndSaveThumb(state.currentFileId, scene.info));
+      }
+    } else {
+      state.baseDirty = true;
+      scheduleRender();
+    }
   }
 };
 
 worker.postMessage({ type: 'init' });
 
+function captureAndSaveThumb(id, info) {
+  try {
+    if (state.baseDirty) renderBaseLayer();
+    const tw = 320;
+    const th = 220;
+    const tc = document.createElement('canvas');
+    tc.width = tw;
+    tc.height = th;
+    const tctx = tc.getContext('2d');
+    tctx.fillStyle = BG_MAP[settings.theme] || BG_MAP.black;
+    tctx.fillRect(0, 0, tw, th);
+    const srcW = state.baseCanvas.width;
+    const srcH = state.baseCanvas.height;
+    const scale = Math.min(tw / srcW, th / srcH);
+    const dw = srcW * scale;
+    const dh = srcH * scale;
+    tctx.drawImage(state.baseCanvas, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+    const thumb = tc.toDataURL('image/jpeg', 0.72);
+    updateDrawingMeta(id, {
+      thumb,
+      version: info.version,
+      layerCount: info.layerCount,
+      segmentCount: info.segmentCount,
+    }).then(() => refreshLibrary()).catch(() => {});
+  } catch {}
+}
+
 async function openFile(file) {
   if (!file) return;
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith('.dwg') && !lower.endsWith('.dxf')) {
+    alert(`File "${file.name}" không phải định dạng .dwg hoặc .dxf.`);
+    return;
+  }
   $('loader').hidden = false;
   $('loaderText').textContent = `Đang đọc ${file.name}...`;
   const buf = await file.arrayBuffer();
+  const id = makeFileId(file.name, file.size, file.lastModified);
+  state.currentFileId = id;
+  // Save a copy in IndexedDB before transferring buffer to Worker
+  const copyBuf = buf.slice(0);
+  saveDrawing({
+    id,
+    name: file.name,
+    size: file.size,
+    lastModified: file.lastModified || Date.now(),
+    buf: copyBuf,
+  }).then(() => refreshLibrary()).catch(() => {});
   worker.postMessage({ type: 'open', buf, name: file.name, opts: { enc: settings.enc } }, [buf]);
+}
+
+async function openFilesBatch(fileList) {
+  const files = [...(fileList || [])].filter((f) => /\.(dwg|dxf)$/i.test(f.name));
+  if (!files.length) {
+    if (fileList?.length) alert('Vui lòng chọn file có đuôi .dwg hoặc .dxf.');
+    return;
+  }
+  // Save additional files straight into library, open the first one immediately
+  for (let i = 1; i < files.length; i++) {
+    const f = files[i];
+    const b = await f.arrayBuffer();
+    await saveDrawing({
+      id: makeFileId(f.name, f.size, f.lastModified),
+      name: f.name,
+      size: f.size,
+      lastModified: f.lastModified || Date.now(),
+      buf: b,
+    }).catch(() => {});
+  }
+  await openFile(files[0]);
+}
+
+async function openSavedDrawing(id) {
+  $('loader').hidden = false;
+  $('loaderText').textContent = 'Đang mở bản vẽ từ bộ nhớ máy...';
+  const rec = await getDrawing(id);
+  if (!rec || !rec.buf) {
+    $('loader').hidden = true;
+    alert('Không tìm thấy dữ liệu bản vẽ trong bộ nhớ.');
+    return;
+  }
+  state.currentFileId = id;
+  updateDrawingMeta(id, { openedAt: Date.now() }).then(() => refreshLibrary()).catch(() => {});
+  const buf = rec.buf.slice(0);
+  worker.postMessage({ type: 'open', buf, name: rec.name, opts: { enc: settings.enc } }, [buf]);
+}
+
+// ---------- Drawing Library UI ----------
+function formatSize(bytes) {
+  if (!bytes) return '0 B';
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return bytes + ' B';
+}
+
+function formatDateShort(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yy = String(d.getFullYear()).slice(-2);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+}
+
+function getTimeBucket(ts) {
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (ts >= startToday) return 'Hôm nay';
+  if (ts >= startToday - 86400000) return 'Hôm qua';
+  if (ts >= startToday - 7 * 86400000) return '7 ngày qua';
+  if (ts >= startToday - 30 * 86400000) return '30 ngày qua';
+  return 'Cũ hơn';
+}
+
+function makeFileCard(item, rowMode) {
+  const card = document.createElement('div');
+  card.className = 'file-card' + (rowMode ? ' row-mode' : '');
+  const timeVal = settings.libSort === 'lastModified' ? item.lastModified : item.openedAt;
+  const subParts = [formatDateShort(timeVal), formatSize(item.size)];
+  if (item.version) subParts.push(item.version);
+
+  card.innerHTML = `
+    <div class="file-thumb">
+      ${item.thumb ? `<img src="${item.thumb}" alt="">` : `<span class="thumb-ph">${item.name.toLowerCase().endsWith('.dxf') ? 'DXF' : 'DWG'}</span>`}
+    </div>
+    <div class="file-card-info">
+      <div class="file-card-name"></div>
+      <div class="file-card-sub"></div>
+    </div>
+    <div class="file-card-actions">
+      <button type="button" class="mini-btn ${item.pinned ? 'pinned' : ''}" data-act="pin" title="Ghim">★</button>
+      <button type="button" class="mini-btn" data-act="del" title="Xóa">✕</button>
+    </div>
+  `;
+  card.querySelector('.file-card-name').textContent = item.name;
+  card.querySelector('.file-card-sub').textContent = subParts.join(' · ');
+
+  card.addEventListener('click', async (e) => {
+    const actBtn = e.target.closest('[data-act]');
+    if (actBtn) {
+      e.stopPropagation();
+      const act = actBtn.dataset.act;
+      if (act === 'pin') {
+        await togglePinDrawing(item.id);
+        await refreshLibrary();
+      } else if (act === 'del') {
+        await deleteDrawing(item.id);
+        await refreshLibrary();
+      }
+      return;
+    }
+    openSavedDrawing(item.id);
+  });
+  return card;
+}
+
+function renderLibrary() {
+  const sec = $('librarySection');
+  const body = $('libraryBody');
+  const items = state.libraryItems || [];
+  if (!items.length) {
+    sec.hidden = true;
+    return;
+  }
+  sec.hidden = false;
+  const q = ($('libSearch')?.value || '').trim().toLowerCase();
+  let list = q ? items.filter((it) => it.name.toLowerCase().includes(q)) : [...items];
+
+  const sortKey = settings.libSort || 'openedAt';
+  list.sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (sortKey === 'name') return a.name.localeCompare(b.name, 'vi');
+    if (sortKey === 'size') return (b.size || 0) - (a.size || 0);
+    return (b[sortKey] || 0) - (a[sortKey] || 0);
+  });
+
+  body.innerHTML = '';
+  if (!list.length) {
+    body.innerHTML = '<p style="text-align:center;color:var(--muted);font-size:13px">Không tìm thấy bản vẽ phù hợp.</p>';
+    return;
+  }
+
+  const viewMode = settings.libView || 'timeline';
+  if (viewMode === 'timeline') {
+    const groups = new Map();
+    const timeKey = sortKey === 'lastModified' ? 'lastModified' : 'openedAt';
+    for (const it of list) {
+      const label = it.pinned ? 'Đã ghim' : getTimeBucket(it[timeKey] || 0);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(it);
+    }
+    for (const [label, gItems] of groups.entries()) {
+      const h = document.createElement('div');
+      h.className = 'lib-group-title';
+      h.textContent = `${label} (${gItems.length})`;
+      body.appendChild(h);
+      const wrap = document.createElement('div');
+      wrap.className = 'lib-list';
+      gItems.forEach((it) => wrap.appendChild(makeFileCard(it, true)));
+      body.appendChild(wrap);
+    }
+  } else {
+    const wrap = document.createElement('div');
+    wrap.className = viewMode === 'grid' ? 'lib-grid' : 'lib-list';
+    list.forEach((it) => wrap.appendChild(makeFileCard(it, viewMode === 'list')));
+    body.appendChild(wrap);
+  }
+}
+
+async function refreshLibrary() {
+  try {
+    state.libraryItems = await listDrawingsMeta();
+    renderLibrary();
+  } catch {}
+}
+
+function showHome() {
+  toggleDrawer('');
+  setTool(null);
+  $('welcome').hidden = false;
+  $('topbar').hidden = true;
+  $('toolbar').hidden = true;
+  refreshLibrary();
 }
 
 // ---------- Layers panel ----------
@@ -680,9 +925,17 @@ function toggleDrawer(id) {
 
 $('btnOpenWelcome').addEventListener('click', () => $('fileInput').click());
 $('tOpen').addEventListener('click', () => $('fileInput').click());
+$('btnBackHome').addEventListener('click', showHome);
 $('fileInput').addEventListener('change', (e) => {
-  openFile(e.target.files?.[0]);
+  openFilesBatch(e.target.files);
   e.target.value = '';
+});
+$('libSearch').addEventListener('input', () => renderLibrary());
+$('libSort').value = settings.libSort;
+$('libSort').addEventListener('change', (e) => {
+  settings.libSort = e.target.value;
+  saveSettings();
+  renderLibrary();
 });
 
 $('tFit').addEventListener('click', fitToScreen);
@@ -771,6 +1024,7 @@ bindSeg('segEnc', 'enc', () => {
 });
 
 bindSeg('segUnit', 'unit', () => scheduleRender());
+bindSeg('segLibView', 'libView', () => renderLibrary());
 
 $('chkSnap').checked = settings.snap;
 $('chkSnap').addEventListener('change', (e) => { settings.snap = e.target.checked; saveSettings(); });
@@ -833,3 +1087,4 @@ if ('launchQueue' in window) {
 
 window.addEventListener('resize', resize);
 resize();
+refreshLibrary();

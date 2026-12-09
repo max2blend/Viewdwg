@@ -17,34 +17,53 @@
 </head>
 <body>
   <canvas id="canvas" aria-label="Vùng hiển thị bản vẽ CAD"></canvas>
-  <input id="fileInput" type="file" accept=".dwg,.dxf,application/acad,image/vnd.dwg,image/vnd.dxf" hidden>
+  <input id="fileInput" type="file" multiple hidden>
 
-  <!-- Màn hình chào -->
+  <!-- Màn hình chính + Thư viện bản vẽ -->
   <main id="welcome" class="welcome">
-    <div class="welcome-card">
-      <div class="brand-badge">DWG · DXF · OFFLINE</div>
-      <h1 class="brand-title">View<span>dwg</span></h1>
-      <p class="brand-sub">Mở bản vẽ AutoCAD ngay trên điện thoại. Không tải file lên mạng, chạy trực tiếp bằng WebAssembly.</p>
+    <div class="home-shell">
+      <section class="welcome-card">
+        <div class="home-head">
+          <div>
+            <div class="brand-badge">DWG · DXF · OFFLINE</div>
+            <h1 class="brand-title">View<span>dwg</span></h1>
+          </div>
+          <button id="btnOpenWelcome" class="btn-primary compact" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Mở file</span>
+          </button>
+        </div>
+        <p class="brand-sub">Mở bản vẽ AutoCAD ngay trên điện thoại. File đã mở tự lưu cục bộ để xem lại không cần lục thư mục.</p>
+        <div id="engineStatus" class="engine-status" data-state="loading">Đang khởi tạo lõi LibreDWG WASM...</div>
+      </section>
 
-      <button id="btnOpenWelcome" class="btn-primary" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        <span>Mở file DWG / DXF</span>
-      </button>
-      <p class="drop-hint">Hoặc kéo thả file bản vẽ vào đây</p>
-
-      <div class="feature-chips">
-        <span>Kéo Dim bắt điểm</span>
-        <span>Đo diện tích</span>
-        <span>Vá font TCVN3/VNI</span>
-        <span>Ghi chú & Xuất ảnh</span>
-      </div>
-
-      <div id="engineStatus" class="engine-status" data-state="loading">Đang khởi tạo lõi LibreDWG WASM...</div>
+      <section id="librarySection" class="library-section" hidden>
+        <div class="lib-controls">
+          <input id="libSearch" class="lib-search" type="search" placeholder="Tìm bản vẽ đã lưu...">
+          <div class="lib-bar">
+            <div class="seg" id="segLibView" aria-label="Kiểu bố trí">
+              <button type="button" data-val="timeline">Thời gian</button>
+              <button type="button" data-val="grid">Lưới</button>
+              <button type="button" data-val="list">Danh sách</button>
+            </div>
+            <select id="libSort" class="lib-sort" aria-label="Sắp xếp">
+              <option value="openedAt">Mở gần nhất</option>
+              <option value="lastModified">Ngày sửa file</option>
+              <option value="name">Tên A-Z</option>
+              <option value="size">Dung lượng</option>
+            </select>
+          </div>
+        </div>
+        <div id="libraryBody" class="library-body"></div>
+      </section>
     </div>
   </main>
 
   <!-- Thanh tiêu đề trên khi đang xem bản vẽ -->
   <header id="topbar" class="topbar" hidden>
+    <button id="btnBackHome" class="icon-btn" type="button" title="Về danh sách bản vẽ" aria-label="Về danh sách bản vẽ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
     <div class="file-meta">
       <strong id="fileName">-</strong>
       <span id="fileStats">-</span>

@@ -1,11 +1,12 @@
 // Service Worker: caches app shell + LibreDWG WASM for 100% offline mobile CAD viewing.
-const CACHE_NAME = 'viewdwg-v1';
+const CACHE_NAME = 'viewdwg-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './js/app.js',
+  './js/storage.js',
   './js/worker.js',
   './js/geometry.js',
   './js/encoding.js',
