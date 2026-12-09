@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi" data-theme="black">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Viewdwg - Xem bản vẽ DWG/DXF trên di động</title>
+  <meta name="description" content="Mở, đo kích thước, tính diện tích, ghi chú và xuất ảnh bản vẽ AutoCAD DWG/DXF ngay trên điện thoại hoặc máy tính. 100% offline trên thiết bị.">
+  <meta name="theme-color" content="#0b0f17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Viewdwg">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="modulepreload" href="lib/dist/libredwg-web.js">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="canvas" aria-label="Vùng hiển thị bản vẽ CAD"></canvas>
+  <input id="fileInput" type="file" accept=".dwg,.dxf,application/acad,image/vnd.dwg,image/vnd.dxf" hidden>
+
+  <!-- Màn hình chào -->
+  <main id="welcome" class="welcome">
+    <div class="welcome-card">
+      <div class="brand-badge">DWG · DXF · OFFLINE</div>
+      <h1 class="brand-title">View<span>dwg</span></h1>
+      <p class="brand-sub">Mở bản vẽ AutoCAD ngay trên điện thoại. Không tải file lên mạng, chạy trực tiếp bằng WebAssembly.</p>
+
+      <button id="btnOpenWelcome" class="btn-primary" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>Mở file DWG / DXF</span>
+      </button>
+      <p class="drop-hint">Hoặc kéo thả file bản vẽ vào đây</p>
+
+      <div class="feature-chips">
+        <span>Kéo Dim bắt điểm</span>
+        <span>Đo diện tích</span>
+        <span>Vá font TCVN3/VNI</span>
+        <span>Ghi chú & Xuất ảnh</span>
+      </div>
+
+      <div id="engineStatus" class="engine-status" data-state="loading">Đang khởi tạo lõi LibreDWG WASM...</div>
+    </div>
+  </main>
+
+  <!-- Thanh tiêu đề trên khi đang xem bản vẽ -->
+  <header id="topbar" class="topbar" hidden>
+    <div class="file-meta">
+      <strong id="fileName">-</strong>
+      <span id="fileStats">-</span>
+    </div>
+    <button id="btnInstall" class="pill-btn accent" type="button" hidden>Cài App</button>
+  </header>
+
+  <!-- Hiển thị kết quả đo / gợi ý công cụ -->
+  <div id="hud" class="hud" hidden></div>
+
+  <!-- Màn phủ đang tải -->
+  <div id="loader" class="loader" hidden>
+    <div class="spinner"></div>
+    <p id="loaderText">Đang xử lý bản vẽ...</p>
+  </div>
+
+  <!-- Thanh công cụ chính nổi dưới đáy -->
+  <nav id="toolbar" class="toolbar" hidden aria-label="Thanh công cụ">
+    <button id="tOpen" type="button" title="Mở file mới">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span>Mở</span>
+    </button>
+    <button id="tFit" type="button" title="Vừa màn hình (F)">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <span>Vừa</span>
+    </button>
+    <button id="tLayers" type="button" title="Quản lý Layer (L)">
+      <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg>
+      <span>Layer</span>
+    </button>
+    <button id="tDim" type="button" title="Đo khoảng cách (D)">
+      <svg viewBox="0 0 24 24"><path d="M3 15h18M3 11v8M21 11v8M8 9h8"/></svg>
+      <span>Dim</span>
+    </button>
+    <button id="tArea" type="button" title="Đo diện tích (A)">
+      <svg viewBox="0 0 24 24"><path d="M4 18 8 6l12 3-4 10z"/></svg>
+      <span>D.Tích</span>
+    </button>
+    <button id="tNote" type="button" title="Ghi chú tay (N)">
+      <svg viewBox="0 0 24 24"><path d="M14 4l6 6-10 10H4v-6z"/></svg>
+      <span>Ghi chú</span>
+    </button>
+    <button id="tExport" type="button" title="Xuất / Chia sẻ ảnh PNG">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg>
+      <span>Ảnh</span>
+    </button>
+    <button id="tSettings" type="button" title="Cài đặt">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+      <span>Cài đặt</span>
+    </button>
+  </nav>
+
+  <!-- Thanh phụ cho chế độ Ghi chú / Đo -->
+  <div id="subbar" class="subbar" hidden>
+    <button id="sUndo" type="button">Hoàn tác</button>
+    <button id="sClear" type="button">Xóa hết</button>
+    <button id="sFinish" type="button" class="accent" hidden>Chốt đo</button>
+    <button id="sExit" type="button">Xong</button>
+  </div>
+
+  <!-- Bảng Layer -->
+  <aside id="panelLayers" class="drawer" hidden>
+    <div class="drawer-head">
+      <strong>Danh sách Layer (<span id="layerCount">0</span>)</strong>
+      <button type="button" class="close-btn" data-close="panelLayers">✕</button>
+    </div>
+    <div class="drawer-tools">
+      <input id="layerSearch" type="search" placeholder="Tìm layer...">
+      <button id="btnAllOn" type="button">Bật hết</button>
+      <button id="btnAllOff" type="button">Tắt hết</button>
+    </div>
+    <ul id="layerList" class="layer-list"></ul>
+  </aside>
+
+  <!-- Bảng Cài đặt -->
+  <aside id="panelSettings" class="drawer" hidden>
+    <div class="drawer-head">
+      <strong>Cài đặt hiển thị</strong>
+      <button type="button" class="close-btn" data-close="panelSettings">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="setting-row">
+        <label>Nền bản vẽ</label>
+        <div class="seg" id="segTheme">
+          <button type="button" data-val="black">Đen</button>
+          <button type="button" data-val="gray">Xám</button>
+          <button type="button" data-val="white">Trắng</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Bảng mã chữ Việt</label>
+        <div class="seg" id="segEnc">
+          <button type="button" data-val="auto">Tự động</button>
+          <button type="button" data-val="tcvn3">TCVN3</button>
+          <button type="button" data-val="vni">VNI</button>
+          <button type="button" data-val="unicode">Unicode</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Đơn vị đo bản vẽ</label>
+        <div class="seg" id="segUnit">
+          <button type="button" data-val="mm">mm</button>
+          <button type="button" data-val="cm">cm</button>
+          <button type="button" data-val="m">m</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Bắt điểm (Snap) khi đo</label>
+        <input id="chkSnap" type="checkbox" checked>
+      </div>
+      <div class="setting-row">
+        <label>Hiển thị chữ (Text/MText)</label>
+        <input id="chkText" type="checkbox" checked>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
