@@ -1,5 +1,5 @@
-// Service Worker v8: caches M2B Viewdwg obfuscated bundles, bundled SHX/BigFont, icons + LibreDWG WASM for 100% offline mobile use.
-const CACHE_NAME = 'm2b-viewdwg-v8';
+// Service Worker v9: caches M2B Viewdwg obfuscated bundles, bundled SHX/BigFont, icons + LibreDWG WASM for 100% offline mobile use.
+const CACHE_NAME = 'm2b-viewdwg-v9';
 const CORE_ASSETS = [
   './',
   './index.html',
