@@ -1,5 +1,5 @@
 // Service Worker v3: caches M2B Viewdwg obfuscated bundles + LibreDWG WASM for 100% offline mobile use.
-const CACHE_NAME = 'm2b-viewdwg-v6';
+const CACHE_NAME = 'm2b-viewdwg-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
