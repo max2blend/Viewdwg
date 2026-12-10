@@ -20,6 +20,8 @@ html, body {
   overflow: hidden; background: var(--bg); color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   touch-action: none; user-select: none;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 .cad-layer {
@@ -217,6 +219,11 @@ html, body {
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
 }
 .icon-btn svg { width: 18px; height: 18px; }
+.icon-btn.pinned-active {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #090b0a;
+}
 .file-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .file-meta strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-meta span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
