@@ -23,7 +23,8 @@
 
   <!-- M2B Workspace Home & Drawing Vault -->
   <main id="welcome" class="welcome">
-    <div class="m2b-frame">
+    <div class="m2b-banner" aria-hidden="true"></div>
+    <div class="m2b-stack">
       <header class="m2b-nav">
         <div class="m2b-brand">
           <span class="m2b-logo">M2B</span>
@@ -40,23 +41,27 @@
         </div>
       </header>
 
-      <section class="m2b-hero">
+      <section class="m2b-card m2b-hero">
         <div class="hero-tag" data-i18n="heroTag">M2B · DWG / DXF · OFFLINE</div>
         <h1 class="hero-title" data-i18n="heroTitle">XEM BẢN VẼ CAD</h1>
         <p class="hero-sub" data-i18n="heroSub">Mở file DWG/DXF nặng bằng WebGL2 + WebAssembly ngay trên điện thoại. Hỗ trợ ảnh OLE, ảnh đính kèm, font SHX/BigFont và lưu cục bộ 100% offline.</p>
         <div class="hero-actions">
-          <button id="btnOpenWelcome" class="m2b-btn primary" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          <button id="btnOpenWelcome" class="m2b-btn primary full" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
             <span data-i18n="btnOpenFile">Mở DWG / DXF / Ảnh</span>
           </button>
-          <button id="btnShxImportHome" class="m2b-btn secondary" type="button">
+          <button id="btnShxImportHome" class="m2b-btn secondary full" type="button">
             <span data-i18n="btnShxVault">Font SHX</span>
           </button>
         </div>
         <div id="engineStatus" class="engine-bar" data-state="loading" data-i18n="engineLoading">Đang nạp lõi WebAssembly...</div>
       </section>
 
-      <section id="librarySection" class="vault-section" hidden>
+      <section id="librarySection" class="m2b-card vault-section" hidden>
+        <div class="card-heading">
+          <h2 data-i18n="searchDrawings">Kho bản vẽ trên máy</h2>
+          <span class="lime-rule"></span>
+        </div>
         <div class="vault-controls">
           <input id="libSearch" class="m2b-input" type="search" data-i18n-ph="searchDrawings" placeholder="Tìm bản vẽ trong kho máy...">
           <div class="vault-bar">
