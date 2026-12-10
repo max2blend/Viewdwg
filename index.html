@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Viewdwg - Xem bản vẽ DWG/DXF trên di động</title>
-  <meta name="description" content="Mở, đo kích thước, tính diện tích, ghi chú và xuất ảnh bản vẽ AutoCAD DWG/DXF ngay trên điện thoại hoặc máy tính. 100% offline trên thiết bị.">
-  <meta name="theme-color" content="#0b0f17">
+  <title>M2B Viewdwg - Mobile CAD Workspace</title>
+  <meta name="description" content="M2B Viewdwg: Mobile WebGL2 + WebAssembly DWG/DXF CAD Viewer with OLE/XREF Images, SHX/BigFont, and 100% offline PWA vault.">
+  <meta name="theme-color" content="#080a09">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Viewdwg">
@@ -16,154 +16,149 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <canvas id="canvas" aria-label="Vùng hiển thị bản vẽ CAD"></canvas>
+  <canvas id="glCanvas" class="cad-layer" aria-label="WebGL2 CAD layer"></canvas>
+  <canvas id="ovCanvas" class="cad-layer" aria-label="CAD overlay layer"></canvas>
   <input id="fileInput" type="file" multiple hidden>
+  <input id="shxInput" type="file" multiple hidden>
 
-  <!-- Màn hình chính + Thư viện bản vẽ -->
+  <!-- M2B Workspace Home & Drawing Vault -->
   <main id="welcome" class="welcome">
-    <div class="home-shell">
-      <section class="welcome-card">
-        <div class="home-head">
-          <div>
-            <div class="brand-badge">DWG · DXF · OFFLINE</div>
-            <h1 class="brand-title">View<span>dwg</span></h1>
+    <div class="m2b-frame">
+      <header class="m2b-nav">
+        <div class="m2b-brand">
+          <span class="m2b-logo">M2B</span>
+          <span class="m2b-nav-title" data-i18n="workspaceLabel">VIEWDWG WORKSPACE</span>
+        </div>
+        <div class="m2b-nav-right">
+          <button id="btnDonateHome" class="coffee-btn" type="button" title="Donate Coffee" aria-label="Donate Coffee">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+          </button>
+          <div class="lang-switch">
+            <button type="button" data-lang-btn="vi" class="active">VI</button>
+            <button type="button" data-lang-btn="en">EN</button>
           </div>
-          <button id="btnOpenWelcome" class="btn-primary compact" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Mở file</span>
+        </div>
+      </header>
+
+      <section class="m2b-hero">
+        <div class="hero-tag" data-i18n="heroTag">M2B · DWG / DXF · OFFLINE</div>
+        <h1 class="hero-title" data-i18n="heroTitle">XEM BẢN VẼ CAD</h1>
+        <p class="hero-sub" data-i18n="heroSub">Mở file DWG/DXF nặng bằng WebGL2 + WebAssembly ngay trên điện thoại. Hỗ trợ ảnh OLE, ảnh đính kèm, font SHX/BigFont và lưu cục bộ 100% offline.</p>
+        <div class="hero-actions">
+          <button id="btnOpenWelcome" class="m2b-btn primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+            <span data-i18n="btnOpenFile">Mở DWG / DXF / Ảnh</span>
+          </button>
+          <button id="btnShxImportHome" class="m2b-btn secondary" type="button">
+            <span data-i18n="btnShxVault">Font SHX</span>
           </button>
         </div>
-        <p class="brand-sub">Mở bản vẽ AutoCAD ngay trên điện thoại. File đã mở tự lưu cục bộ để xem lại không cần lục thư mục.</p>
-        <div id="engineStatus" class="engine-status" data-state="loading">Đang khởi tạo lõi LibreDWG WASM...</div>
+        <div id="engineStatus" class="engine-bar" data-state="loading" data-i18n="engineLoading">Đang nạp lõi WebAssembly...</div>
       </section>
 
-      <section id="librarySection" class="library-section" hidden>
-        <div class="lib-controls">
-          <input id="libSearch" class="lib-search" type="search" placeholder="Tìm bản vẽ đã lưu...">
-          <div class="lib-bar">
-            <div class="seg" id="segLibView" aria-label="Kiểu bố trí">
-              <button type="button" data-val="timeline">Thời gian</button>
-              <button type="button" data-val="grid">Lưới</button>
-              <button type="button" data-val="list">Danh sách</button>
+      <section id="librarySection" class="vault-section" hidden>
+        <div class="vault-controls">
+          <input id="libSearch" class="m2b-input" type="search" data-i18n-ph="searchDrawings" placeholder="Tìm bản vẽ trong kho máy...">
+          <div class="vault-bar">
+            <div class="seg" id="segLibView">
+              <button type="button" data-val="timeline" data-i18n="viewTimeline">Thời gian</button>
+              <button type="button" data-val="grid" data-i18n="viewGrid">Lưới</button>
+              <button type="button" data-val="list" data-i18n="viewList">Danh sách</button>
             </div>
-            <select id="libSort" class="lib-sort" aria-label="Sắp xếp">
-              <option value="openedAt">Mở gần nhất</option>
-              <option value="lastModified">Ngày sửa file</option>
-              <option value="name">Tên A-Z</option>
-              <option value="size">Dung lượng</option>
+            <select id="libSort" class="m2b-select">
+              <option value="openedAt" data-i18n="sortOpened">Mở gần nhất</option>
+              <option value="lastModified" data-i18n="sortModified">Ngày sửa file</option>
+              <option value="name" data-i18n="sortName">Tên A-Z</option>
+              <option value="size" data-i18n="sortSize">Dung lượng</option>
             </select>
           </div>
         </div>
-        <div id="libraryBody" class="library-body"></div>
+        <div id="libraryBody" class="vault-body"></div>
       </section>
     </div>
   </main>
 
-  <!-- Thanh tiêu đề trên khi đang xem bản vẽ -->
+  <!-- Viewer Topbar -->
   <header id="topbar" class="topbar" hidden>
-    <button id="btnBackHome" class="icon-btn" type="button" title="Về danh sách bản vẽ" aria-label="Về danh sách bản vẽ">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    <button id="btnBackHome" class="icon-btn" type="button" aria-label="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <div class="file-meta">
       <strong id="fileName">-</strong>
       <span id="fileStats">-</span>
     </div>
-    <button id="btnInstall" class="pill-btn accent" type="button" hidden>Cài App</button>
+    <button id="btnDonateViewer" class="coffee-btn small" type="button" title="Donate Coffee" aria-label="Donate Coffee">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+    </button>
+    <button id="btnInstall" class="m2b-pill" type="button" hidden data-i18n="installApp">Cài App</button>
   </header>
 
-  <!-- Hiển thị kết quả đo / gợi ý công cụ -->
   <div id="hud" class="hud" hidden></div>
 
-  <!-- Màn phủ đang tải -->
   <div id="loader" class="loader" hidden>
     <div class="spinner"></div>
-    <p id="loaderText">Đang xử lý bản vẽ...</p>
+    <p id="loaderText">Loading...</p>
   </div>
 
-  <!-- Thanh công cụ chính nổi dưới đáy -->
-  <nav id="toolbar" class="toolbar" hidden aria-label="Thanh công cụ">
-    <button id="tOpen" type="button" title="Mở file mới">
-      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      <span>Mở</span>
-    </button>
-    <button id="tFit" type="button" title="Vừa màn hình (F)">
-      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
-      <span>Vừa</span>
-    </button>
-    <button id="tLayers" type="button" title="Quản lý Layer (L)">
-      <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg>
-      <span>Layer</span>
-    </button>
-    <button id="tDim" type="button" title="Đo khoảng cách (D)">
-      <svg viewBox="0 0 24 24"><path d="M3 15h18M3 11v8M21 11v8M8 9h8"/></svg>
-      <span>Dim</span>
-    </button>
-    <button id="tArea" type="button" title="Đo diện tích (A)">
-      <svg viewBox="0 0 24 24"><path d="M4 18 8 6l12 3-4 10z"/></svg>
-      <span>D.Tích</span>
-    </button>
-    <button id="tNote" type="button" title="Ghi chú tay (N)">
-      <svg viewBox="0 0 24 24"><path d="M14 4l6 6-10 10H4v-6z"/></svg>
-      <span>Ghi chú</span>
-    </button>
-    <button id="tExport" type="button" title="Xuất / Chia sẻ ảnh PNG">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg>
-      <span>Ảnh</span>
-    </button>
-    <button id="tSettings" type="button" title="Cài đặt">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
-      <span>Cài đặt</span>
-    </button>
+  <!-- Floating Bottom Toolbar -->
+  <nav id="toolbar" class="toolbar" hidden aria-label="Tools">
+    <button id="tOpen" type="button"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="tOpen">Mở</span></button>
+    <button id="tFit" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-i18n="tFit">Vừa</span></button>
+    <button id="tLayers" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span data-i18n="tLayers">Layer</span></button>
+    <button id="tDim" type="button"><svg viewBox="0 0 24 24"><path d="M3 15h18M3 11v8M21 11v8M8 9h8"/></svg><span data-i18n="tDim">Dim</span></button>
+    <button id="tArea" type="button"><svg viewBox="0 0 24 24"><path d="M4 18 8 6l12 3-4 10z"/></svg><span data-i18n="tArea">D.Tích</span></button>
+    <button id="tNote" type="button"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-10 10H4v-6z"/></svg><span data-i18n="tNote">Ghi chú</span></button>
+    <button id="tExport" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg><span data-i18n="tExport">Ảnh</span></button>
+    <button id="tSettings" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><span data-i18n="tSettings">Cài đặt</span></button>
   </nav>
 
-  <!-- Thanh phụ cho chế độ Ghi chú / Đo -->
   <div id="subbar" class="subbar" hidden>
-    <button id="sUndo" type="button">Hoàn tác</button>
-    <button id="sClear" type="button">Xóa hết</button>
-    <button id="sFinish" type="button" class="accent" hidden>Chốt đo</button>
-    <button id="sExit" type="button">Xong</button>
+    <button id="sUndo" type="button" data-i18n="sUndo">Hoàn tác</button>
+    <button id="sClear" type="button" data-i18n="sClear">Xóa hết</button>
+    <button id="sFinish" type="button" class="accent" hidden data-i18n="sFinish">Chốt đo</button>
+    <button id="sExit" type="button" data-i18n="sExit">Xong</button>
   </div>
 
-  <!-- Bảng Layer -->
+  <!-- Layers Drawer -->
   <aside id="panelLayers" class="drawer" hidden>
     <div class="drawer-head">
-      <strong>Danh sách Layer (<span id="layerCount">0</span>)</strong>
+      <strong><span data-i18n="layersTitle">Danh sách Layer</span> (<span id="layerCount">0</span>)</strong>
       <button type="button" class="close-btn" data-close="panelLayers">✕</button>
     </div>
     <div class="drawer-tools">
-      <input id="layerSearch" type="search" placeholder="Tìm layer...">
-      <button id="btnAllOn" type="button">Bật hết</button>
-      <button id="btnAllOff" type="button">Tắt hết</button>
+      <input id="layerSearch" class="m2b-input" type="search" data-i18n-ph="layerSearch" placeholder="Tìm layer...">
+      <button id="btnAllOn" type="button" data-i18n="btnAllOn">Bật hết</button>
+      <button id="btnAllOff" type="button" data-i18n="btnAllOff">Tắt hết</button>
     </div>
     <ul id="layerList" class="layer-list"></ul>
   </aside>
 
-  <!-- Bảng Cài đặt -->
+  <!-- Settings & SHX Vault Drawer -->
   <aside id="panelSettings" class="drawer" hidden>
     <div class="drawer-head">
-      <strong>Cài đặt hiển thị</strong>
+      <strong data-i18n="settingsTitle">Cài đặt hiển thị</strong>
       <button type="button" class="close-btn" data-close="panelSettings">✕</button>
     </div>
     <div class="settings-body">
       <div class="setting-row">
-        <label>Nền bản vẽ</label>
+        <label data-i18n="setTheme">Nền bản vẽ</label>
         <div class="seg" id="segTheme">
-          <button type="button" data-val="black">Đen</button>
-          <button type="button" data-val="gray">Xám</button>
-          <button type="button" data-val="white">Trắng</button>
+          <button type="button" data-val="black" data-i18n="themeBlack">Đen</button>
+          <button type="button" data-val="gray" data-i18n="themeGray">Xám</button>
+          <button type="button" data-val="white" data-i18n="themeWhite">Trắng</button>
         </div>
       </div>
       <div class="setting-row">
-        <label>Bảng mã chữ Việt</label>
+        <label data-i18n="setEnc">Bảng mã chữ Việt</label>
         <div class="seg" id="segEnc">
-          <button type="button" data-val="auto">Tự động</button>
+          <button type="button" data-val="auto" data-i18n="encAuto">Tự động</button>
           <button type="button" data-val="tcvn3">TCVN3</button>
           <button type="button" data-val="vni">VNI</button>
           <button type="button" data-val="unicode">Unicode</button>
         </div>
       </div>
       <div class="setting-row">
-        <label>Đơn vị đo bản vẽ</label>
+        <label data-i18n="setUnit">Đơn vị đo</label>
         <div class="seg" id="segUnit">
           <button type="button" data-val="mm">mm</button>
           <button type="button" data-val="cm">cm</button>
@@ -171,16 +166,53 @@
         </div>
       </div>
       <div class="setting-row">
-        <label>Bắt điểm (Snap) khi đo</label>
+        <label data-i18n="setSnap">Bắt điểm (Snap)</label>
         <input id="chkSnap" type="checkbox" checked>
       </div>
       <div class="setting-row">
-        <label>Hiển thị chữ (Text/MText)</label>
+        <label data-i18n="setText">Hiển thị chữ (Text/SHX)</label>
         <input id="chkText" type="checkbox" checked>
+      </div>
+      <div class="setting-row">
+        <label data-i18n="setImages">Hiển thị ảnh OLE / XREF</label>
+        <input id="chkImages" type="checkbox" checked>
+      </div>
+      <div class="shx-block">
+        <div class="shx-head">
+          <strong data-i18n="setShxManage">Kho Font SHX / BigFont</strong>
+          <button id="btnShxUpload" class="m2b-pill" type="button" data-i18n="shxUploadBtn">Nạp file .shx</button>
+        </div>
+        <p class="shx-hint" data-i18n="shxHint">Chọn file .shx hoặc BigFont (vd: vnsimli.shx, whgtxt.shx, gbcbig.shx) từ máy để lưu vĩnh viễn.</p>
+        <div id="shxList" class="shx-list"></div>
       </div>
     </div>
   </aside>
 
-  <script type="module" src="js/app.js"></script>
+  <!-- Coffee Donate Modal (Anti-Tamper Dynamic VietQR) -->
+  <div id="donateModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="drawer-head">
+        <strong data-i18n="donateTitle">Ủng hộ tác giả ly cà phê</strong>
+        <button id="btnCloseDonate" type="button" class="close-btn">✕</button>
+      </div>
+      <div class="donate-body">
+        <p class="donate-sub" data-i18n="donateSub">Viewdwg hoàn toàn miễn phí và không quảng cáo.</p>
+        <div id="donateErrBox" class="donate-err" hidden></div>
+        <div id="donateValidBox">
+          <div class="qr-wrap">
+            <canvas id="donateQrCanvas" width="240" height="240"></canvas>
+          </div>
+          <div class="bank-meta">
+            <div><span data-i18n="donateBank">Ngân hàng</span><strong id="donateBankVal">-</strong></div>
+            <div><span data-i18n="donateOwner">Chủ tài khoản</span><strong id="donateOwnerVal">-</strong></div>
+            <div><span data-i18n="donateAcc">Số tài khoản</span><strong id="donateAccVal" class="lime-txt">-</strong></div>
+          </div>
+          <button id="btnCopyAcc" class="m2b-btn primary full" type="button" data-i18n="donateCopy">Sao chép STK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/app.bundle.js"></script>
 </body>
 </html>

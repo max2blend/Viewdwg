@@ -1,0 +1,6 @@
+# Keep readable source code & build tooling strictly local (never publish to public GitHub Pages repo)
+src/
+scripts/
+node_modules/
+package.json
+package-lock.json
