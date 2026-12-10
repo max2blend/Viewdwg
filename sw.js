@@ -1,5 +1,5 @@
-// Service Worker v9: caches M2B Viewdwg obfuscated bundles, bundled SHX/BigFont, icons + LibreDWG WASM for 100% offline mobile use.
-const CACHE_NAME = 'm2b-viewdwg-v9';
+// Service Worker v10: caches M2B Viewdwg obfuscated bundles, bundled SHX/BigFont, icons + LibreDWG WASM for 100% offline mobile use.
+const CACHE_NAME = 'm2b-viewdwg-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ const CORE_ASSETS = [
   './fonts/vntxt.shx',
   './fonts/vni-roma.shx',
   './fonts/abcroman.shx',
+  './fonts/art-unicode.shx',
 ];
 
 self.addEventListener('install', (event) => {
