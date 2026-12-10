@@ -1,5 +1,5 @@
-// Service Worker v3: caches M2B Viewdwg obfuscated bundles + LibreDWG WASM for 100% offline mobile use.
-const CACHE_NAME = 'm2b-viewdwg-v7';
+// Service Worker v8: caches M2B Viewdwg obfuscated bundles, bundled SHX/BigFont, icons + LibreDWG WASM for 100% offline mobile use.
+const CACHE_NAME = 'm2b-viewdwg-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,9 +10,21 @@ const CORE_ASSETS = [
   './lib/dist/libredwg-web.js',
   './lib/wasm/libredwg-web.js',
   './lib/wasm/libredwg-web.wasm',
-  './assets/icon-180.png',
-  './assets/icon-192.png',
-  './assets/icon-512.png',
+  './assets/icon-180.png?v=8',
+  './assets/icon-192.png?v=8',
+  './assets/icon-512.png?v=8',
+  './assets/icon-512-maskable.png?v=8',
+  './fonts/roman.shx',
+  './fonts/romans.shx',
+  './fonts/vns.shx',
+  './fonts/simplex.shx',
+  './fonts/txt.shx',
+  './fonts/vnsimli.shx',
+  './fonts/vnsimple.shx',
+  './fonts/vnromans.shx',
+  './fonts/vntxt.shx',
+  './fonts/vni-roma.shx',
+  './fonts/abcroman.shx',
 ];
 
 self.addEventListener('install', (event) => {
